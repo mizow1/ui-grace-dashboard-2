@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /
+
+# Grace Dashboard は管理者専用のプライベートシステムです
+# Public access is not allowed for this administrative dashboard

@@ -1,0 +1,71 @@
+name: Deploy to Xserver
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+    types: [closed]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.merged == true)
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '18'
+        cache: 'npm'
+        
+    - name: Install dependencies
+      run: npm ci
+      
+    - name: Run type check
+      run: npm run type-check
+      
+    - name: Run linting
+      run: npm run lint
+      
+    - name: Build application
+      run: npm run build:prod
+      env:
+        VITE_APP_TITLE: Grace Dashboard
+        VITE_SITE_URL: ${{ secrets.SITE_URL }}
+        VITE_API_BASE_URL: ${{ secrets.API_BASE_URL }}
+        VITE_ENABLE_ANALYTICS: true
+        VITE_ENABLE_DEBUG: false
+        
+    - name: Deploy to Xserver via FTP
+      uses: SamKirkland/FTP-Deploy-Action@v4.3.4
+      with:
+        server: ${{ secrets.FTP_HOST }}
+        username: ${{ secrets.FTP_USERNAME }}
+        password: ${{ secrets.FTP_PASSWORD }}
+        local-dir: ./dist/
+        server-dir: /public_html/
+        exclude: |
+          **/.git*
+          **/.git*/**
+          **/node_modules/**
+          **/.env*
+          **/README.md
+          **/DEPLOYMENT.md
+        dry-run: false
+        
+    - name: Notify deployment success
+      if: success()
+      run: |
+        echo "🚀 Deployment to Xserver completed successfully!"
+        echo "📅 Deployed at: $(date)"
+        echo "🔗 Site URL: ${{ secrets.SITE_URL }}"
+        
+    - name: Notify deployment failure
+      if: failure()
+      run: |
+        echo "❌ Deployment to Xserver failed!"
+        echo "Please check the logs for more details."

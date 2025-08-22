@@ -1,0 +1,67 @@
+name: Preview Deploy
+
+on:
+  pull_request:
+    branches: [ main, master ]
+    types: [opened, synchronize, reopened]
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '18'
+        cache: 'npm'
+        
+    - name: Install dependencies
+      run: npm ci
+      
+    - name: Run type check
+      run: npm run type-check
+      
+    - name: Run linting
+      run: npm run lint
+      
+    - name: Build application for preview
+      run: npm run build:dev
+      env:
+        VITE_APP_TITLE: Grace Dashboard (Preview)
+        VITE_SITE_URL: ${{ secrets.PREVIEW_SITE_URL }}
+        VITE_API_BASE_URL: ${{ secrets.PREVIEW_API_BASE_URL }}
+        VITE_ENABLE_ANALYTICS: false
+        VITE_ENABLE_DEBUG: true
+        
+    - name: Deploy to Preview Environment
+      uses: SamKirkland/FTP-Deploy-Action@v4.3.4
+      with:
+        server: ${{ secrets.FTP_HOST }}
+        username: ${{ secrets.FTP_USERNAME }}
+        password: ${{ secrets.FTP_PASSWORD }}
+        local-dir: ./dist/
+        server-dir: /public_html/preview/
+        exclude: |
+          **/.git*
+          **/.git*/**
+          **/node_modules/**
+          **/.env*
+          **/README.md
+          **/DEPLOYMENT.md
+        dry-run: false
+        
+    - name: Comment PR with preview link
+      uses: actions/github-script@v7
+      if: success()
+      with:
+        script: |
+          github.rest.issues.createComment({
+            issue_number: context.issue.number,
+            owner: context.repo.owner,
+            repo: context.repo.repo,
+            body: '🚀 Preview deployment completed!\n\n📱 Preview URL: ${{ secrets.PREVIEW_SITE_URL }}\n📅 Deployed at: ' + new Date().toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' })
+          })

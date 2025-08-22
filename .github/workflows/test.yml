@@ -1,0 +1,44 @@
+name: Test and Quality Check
+
+on:
+  push:
+    branches: [ main, master, develop ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '18'
+        cache: 'npm'
+        
+    - name: Install dependencies
+      run: npm ci
+      
+    - name: Run TypeScript type checking
+      run: npm run type-check
+      
+    - name: Run ESLint
+      run: npm run lint
+      
+    - name: Test build process
+      run: npm run build:dev
+      env:
+        VITE_APP_TITLE: Grace Dashboard (Test)
+        VITE_SITE_URL: http://localhost:3000
+        VITE_API_BASE_URL: http://localhost:3000/api
+        VITE_ENABLE_ANALYTICS: false
+        VITE_ENABLE_DEBUG: true
+        
+    - name: Check bundle size
+      run: |
+        ls -la dist/assets/
+        echo "Build completed successfully! 🎉"
